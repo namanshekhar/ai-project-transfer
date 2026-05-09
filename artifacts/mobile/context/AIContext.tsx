@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-export type AIProvider = "openai" | "anthropic";
+export type AIProvider = "openai" | "anthropic" | "replit";
 
 export interface AIModel {
   id: string;
@@ -11,6 +11,7 @@ export interface AIModel {
   color: string;
   icon: string;
   externalUrl?: string;
+  badge?: string;
 }
 
 export const AI_MODELS: AIModel[] = [
@@ -29,6 +30,15 @@ export const AI_MODELS: AIModel[] = [
     description: "All-purpose AI assistant",
     color: "#D97706",
     icon: "cpu",
+  },
+  {
+    id: "gpt-5.3-codex",
+    name: "Replit AI",
+    provider: "replit",
+    description: "Coding, debugging & development",
+    color: "#F26207",
+    icon: "code",
+    badge: "Coding",
   },
   {
     id: "gemini",
@@ -54,7 +64,7 @@ export const AI_MODELS: AIModel[] = [
     provider: "external",
     description: "AI-powered coding",
     color: "#8B5CF6",
-    icon: "code",
+    icon: "terminal",
     externalUrl: "https://emergentmind.com",
   },
   {
@@ -113,15 +123,21 @@ const AIContext = createContext<AIContextType | null>(null);
 
 const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
+function getEndpoint(provider: string): string {
+  if (provider === "replit") return `${BASE_URL}/api/chat/replit`;
+  if (provider === "anthropic") return `${BASE_URL}/api/chat/anthropic`;
+  return `${BASE_URL}/api/chat/openai`;
+}
+
 async function streamChat(
-  provider: AIProvider,
+  provider: string,
   model: string,
   messages: { role: string; content: string }[],
   onChunk: (text: string) => void,
   onDone: () => void,
   onError: (msg: string) => void
 ) {
-  const endpoint = `${BASE_URL}/api/chat/${provider}`;
+  const endpoint = getEndpoint(provider);
   try {
     const { fetch } = await import("expo/fetch");
     const response = await fetch(endpoint, {
@@ -157,13 +173,30 @@ async function streamChat(
       }
     }
     onDone();
-  } catch (err) {
+  } catch {
     onError("Connection failed. Check your internet.");
   }
 }
 
 function generateId() {
   return Date.now().toString() + Math.random().toString(36).substring(2, 9);
+}
+
+function getSystemPrompt(model: AIModel): string {
+  if (model.provider === "replit") {
+    return `You are Replit AI inside Mogus AI — a world-class coding assistant with full feature access. You can:
+- Write, debug, explain and refactor code in any language
+- Generate complete working apps and scripts
+- Help with algorithms, data structures, APIs, databases
+- Review code for bugs, performance, and security issues
+- Explain complex technical concepts in simple terms
+
+Always format code in markdown code blocks with the language specified (e.g. \`\`\`python). Be precise, practical, and thorough.`;
+  }
+  if (model.provider === "anthropic") {
+    return "You are Mogus AI powered by Claude — a thoughtful, versatile AI assistant. Help with writing, analysis, coding, research, creativity, and anything the user needs. Be helpful, honest, and thorough.";
+  }
+  return "You are Mogus AI — a powerful and friendly AI assistant for creators. Help with script writing, content creation, ideation, and problem-solving. Be concise, creative, and engaging.";
 }
 
 export function AIProvider_({ children }: { children: React.ReactNode }) {
@@ -191,7 +224,8 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
 
   const createSession = useCallback(
     (modelId?: string) => {
-      const model = AI_MODELS.find((m) => m.id === (modelId ?? selectedModel.id)) ?? AI_MODELS[0];
+      const model =
+        AI_MODELS.find((m) => m.id === (modelId ?? selectedModel.id)) ?? AI_MODELS[0];
       const session: Session = {
         id: generateId(),
         name: `Chat with ${model.name}`,
@@ -279,7 +313,9 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
       setIsStreaming(true);
 
       const session = currentSessions.find((s) => s.id === currentSessionId);
-      const model = AI_MODELS.find((m) => m.id === (session?.modelId ?? selectedModel.id)) ?? selectedModel;
+      const model =
+        AI_MODELS.find((m) => m.id === (session?.modelId ?? selectedModel.id)) ??
+        selectedModel;
 
       if (model.provider === "external") {
         updateSession((s) => ({
@@ -288,7 +324,7 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
             m.id === assistantMsg.id
               ? {
                   ...m,
-                  content: `This AI tool (${model.name}) is an external service. Please visit ${model.externalUrl} to use it. I'm your built-in Mogus AI assistant — let me know how I can help you!`,
+                  content: `**${model.name}** is an external tool. Tap its card in the Tools tab to open it in your browser.\n\nI'm your built-in Mogus AI — let me know how I can help you!`,
                   isStreaming: false,
                 }
               : m
@@ -298,11 +334,10 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const systemPrompt = getSystemPrompt(model);
+
       const chatMessages = [
-        {
-          role: "system",
-          content: `You are Mogus AI, a powerful and friendly AI assistant. Be helpful, creative, and concise. You specialize in helping creators, content writers, and innovators.`,
-        },
+        { role: "system", content: systemPrompt },
         ...(session?.messages.filter((m) => !m.isStreaming) ?? []).map((m) => ({
           role: m.role,
           content: m.content,
@@ -313,7 +348,7 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
       let accumulated = "";
 
       await streamChat(
-        model.provider as AIProvider,
+        model.provider,
         model.id,
         chatMessages,
         (chunk) => {
@@ -321,9 +356,7 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
           updateSession((s) => ({
             ...s,
             messages: s.messages.map((m) =>
-              m.id === assistantMsg.id
-                ? { ...m, content: accumulated }
-                : m
+              m.id === assistantMsg.id ? { ...m, content: accumulated } : m
             ),
           }));
         },
@@ -357,14 +390,17 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
     if (!activeSessionId) return;
     setSessions((prev) => {
       const updated = prev.map((s) =>
-        s.id === activeSessionId ? { ...s, messages: [], updatedAt: Date.now() } : s
+        s.id === activeSessionId
+          ? { ...s, messages: [], updatedAt: Date.now() }
+          : s
       );
       AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
       return updated;
     });
   }, [activeSessionId]);
 
-  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
+  const activeSession =
+    sessions.find((s) => s.id === activeSessionId) ?? null;
 
   return (
     <AIContext.Provider

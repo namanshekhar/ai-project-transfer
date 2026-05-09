@@ -73,6 +73,51 @@ router.post("/anthropic", async (req, res) => {
   }
 });
 
+router.post("/replit", async (req, res) => {
+  const { messages } = req.body as {
+    messages: { role: "user" | "assistant" | "system"; content: string }[];
+  };
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  try {
+    const systemMsg = messages.find((m) => m.role === "system");
+    const chatMessages = messages.filter((m) => m.role !== "system");
+
+    const inputItems = chatMessages.map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    }));
+
+    const stream = await openai.responses.create({
+      model: "gpt-5.3-codex",
+      instructions: systemMsg?.content ??
+        "You are Replit AI inside Mogus AI, a world-class coding assistant. Help users write, debug, explain, and improve code. Always format code in markdown code blocks with the language specified. Be precise, thorough, and beginner-friendly.",
+      input: inputItems,
+      stream: true,
+      max_output_tokens: 8192,
+    });
+
+    for await (const event of stream) {
+      if (
+        event.type === "response.output_text.delta" &&
+        typeof event.delta === "string"
+      ) {
+        res.write(`data: ${JSON.stringify({ content: event.delta })}\n\n`);
+      }
+    }
+
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end();
+  } catch (err) {
+    req.log?.error(err, "Replit AI (codex) error");
+    res.write(`data: ${JSON.stringify({ error: "Failed to get response from Replit AI" })}\n\n`);
+    res.end();
+  }
+});
+
 router.post("/transcribe", async (req, res) => {
   const { audioBase64, mimeType = "audio/webm" } = req.body as {
     audioBase64: string;

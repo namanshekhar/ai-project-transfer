@@ -21,6 +21,17 @@ import { useAI } from "@/context/AIContext";
 import { useVoice } from "@/context/VoiceContext";
 import { useColors } from "@/hooks/useColors";
 
+const CODING_SUGGESTIONS = [
+  "Fix a bug in my Python code",
+  "Build a REST API in Node.js",
+  "Explain how async/await works",
+];
+const GENERAL_SUGGESTIONS = [
+  "Write a YouTube script",
+  "Help me with coding",
+  "Generate a business idea",
+];
+
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -45,7 +56,9 @@ export default function HomeScreen() {
     const text = input.trim();
     if (!text || isStreaming) return;
     setInput("");
-    if (Platform.OS !== "web") await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (Platform.OS !== "web") {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
     await sendMessage(text);
   };
 
@@ -60,6 +73,8 @@ export default function HomeScreen() {
 
   const messages = activeSession?.messages ?? [];
   const isEmpty = messages.length === 0;
+  const isReplit = selectedModel.provider === "replit";
+  const suggestions = isReplit ? CODING_SUGGESTIONS : GENERAL_SUGGESTIONS;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -70,13 +85,20 @@ export default function HomeScreen() {
       behavior="padding"
       keyboardVerticalOffset={0}
     >
-      <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: topPad, borderBottomColor: colors.border },
+        ]}
+      >
         <View style={styles.headerRow}>
           <View style={styles.brandRow}>
             <View style={[styles.brandIcon, { backgroundColor: colors.primary }]}>
               <Text style={styles.brandIconText}>M</Text>
             </View>
-            <Text style={[styles.brandName, { color: colors.foreground }]}>Mogus AI</Text>
+            <Text style={[styles.brandName, { color: colors.foreground }]}>
+              Mogus AI
+            </Text>
           </View>
           <View style={styles.headerActions}>
             <ModelPicker selected={selectedModel} onSelect={setSelectedModel} />
@@ -87,6 +109,21 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
+
+        {isReplit && (
+          <View
+            style={[
+              styles.replitBanner,
+              { backgroundColor: `#F2620718`, borderColor: `#F2620730` },
+            ]}
+          >
+            <Feather name="code" size={13} color="#F26207" />
+            <Text style={[styles.replitBannerText, { color: "#F26207" }]}>
+              Replit AI — Full coding features enabled
+            </Text>
+            <View style={styles.replitDot} />
+          </View>
+        )}
       </View>
 
       <SessionTabs
@@ -100,27 +137,83 @@ export default function HomeScreen() {
       {isEmpty ? (
         <View style={styles.emptyState}>
           <LinearGradient
-            colors={["transparent", `${colors.primary}15`, "transparent"]}
+            colors={[
+              "transparent",
+              isReplit ? `#F2620715` : `${colors.primary}15`,
+              "transparent",
+            ]}
             style={StyleSheet.absoluteFill}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
           />
-          <View style={[styles.emptyIcon, { backgroundColor: `${colors.primary}20` }]}>
-            <Feather name="zap" size={32} color={colors.primary} />
+          <View
+            style={[
+              styles.emptyIcon,
+              {
+                backgroundColor: isReplit
+                  ? `#F2620720`
+                  : `${colors.primary}20`,
+              },
+            ]}
+          >
+            <Feather
+              name={isReplit ? "code" : "zap"}
+              size={32}
+              color={isReplit ? "#F26207" : colors.primary}
+            />
           </View>
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Hi, I'm Mogus AI</Text>
-          <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
-            Your all-in-one AI assistant for writing, coding, and creating.
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+            {isReplit ? "Replit AI is ready" : "Hi, I'm Mogus AI"}
           </Text>
+          <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
+            {isReplit
+              ? "Full coding features — write, debug, refactor, and explain any code."
+              : "Your all-in-one AI assistant for writing, coding, and creating."}
+          </Text>
+
+          {isReplit && (
+            <View
+              style={[
+                styles.featureRow,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              {["Any language", "Debug & refactor", "Full projects"].map(
+                (f, i) => (
+                  <View key={i} style={styles.featureItem}>
+                    <Feather name="check-circle" size={12} color="#F26207" />
+                    <Text
+                      style={[styles.featureText, { color: colors.mutedForeground }]}
+                    >
+                      {f}
+                    </Text>
+                  </View>
+                )
+              )}
+            </View>
+          )}
+
           <View style={styles.suggestions}>
-            {["Write a YouTube script", "Help me with coding", "Generate a business idea"].map((s) => (
+            {suggestions.map((s) => (
               <Pressable
                 key={s}
-                style={[styles.suggestion, { backgroundColor: colors.card, borderColor: colors.border }]}
+                style={[
+                  styles.suggestion,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
                 onPress={() => setInput(s)}
               >
-                <Text style={[styles.suggestionText, { color: colors.foreground }]}>{s}</Text>
-                <Feather name="arrow-up-right" size={14} color={colors.mutedForeground} />
+                <Text style={[styles.suggestionText, { color: colors.foreground }]}>
+                  {s}
+                </Text>
+                <Feather
+                  name="arrow-up-right"
+                  size={14}
+                  color={colors.mutedForeground}
+                />
               </Pressable>
             ))}
           </View>
@@ -138,7 +231,6 @@ export default function HomeScreen() {
           inverted
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          scrollEnabled={!!messages.length}
         />
       )}
 
@@ -159,8 +251,19 @@ export default function HomeScreen() {
           disabled={isStreaming}
         />
         <TextInput
-          style={[styles.textInput, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-          placeholder={`Message ${selectedModel.name}...`}
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: colors.input,
+              color: colors.foreground,
+              borderColor: isReplit ? `#F2620740` : colors.border,
+            },
+          ]}
+          placeholder={
+            isReplit
+              ? "Ask Replit AI to write or debug code..."
+              : `Message ${selectedModel.name}...`
+          }
           placeholderTextColor={colors.mutedForeground}
           value={input}
           onChangeText={setInput}
@@ -171,7 +274,14 @@ export default function HomeScreen() {
         <Pressable
           style={[
             styles.sendBtn,
-            { backgroundColor: input.trim() && !isStreaming ? colors.primary : colors.secondary },
+            {
+              backgroundColor:
+                input.trim() && !isStreaming
+                  ? isReplit
+                    ? "#F26207"
+                    : colors.primary
+                  : colors.secondary,
+            },
           ]}
           onPress={handleSend}
           disabled={!input.trim() || isStreaming}
@@ -200,11 +310,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginTop: 8,
   },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   brandIcon: {
     width: 30,
     height: 30,
@@ -212,25 +318,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  brandIconText: {
-    color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
-  brandName: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-  },
-  headerActions: {
+  brandIconText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
+  brandName: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  replitBanner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  replitBannerText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    flex: 1,
+  },
+  replitDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#F26207",
   },
   emptyState: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 32,
+    paddingHorizontal: 28,
     gap: 12,
   },
   emptyIcon: {
@@ -241,22 +357,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 4,
   },
-  emptyTitle: {
-    fontSize: 24,
-    fontFamily: "Inter_700Bold",
-    textAlign: "center",
-  },
+  emptyTitle: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center" },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
     lineHeight: 20,
   },
-  suggestions: {
-    width: "100%",
-    gap: 8,
-    marginTop: 8,
+  featureRow: {
+    flexDirection: "row",
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 4,
   },
+  featureItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  featureText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  suggestions: { width: "100%", gap: 8, marginTop: 8 },
   suggestion: {
     flexDirection: "row",
     alignItems: "center",
@@ -266,13 +384,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  suggestionText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-  },
-  messageList: {
-    paddingTop: 12,
-  },
+  suggestionText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  messageList: { paddingTop: 12 },
   inputBar: {
     flexDirection: "row",
     alignItems: "flex-end",

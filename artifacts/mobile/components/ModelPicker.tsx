@@ -5,7 +5,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -28,9 +27,7 @@ export function ModelPicker({ selected, onSelect }: Props) {
   const external = AI_MODELS.filter((m) => m.provider === "external");
 
   const handleSelect = async (model: AIModel) => {
-    if (Platform.OS !== "web") {
-      await Haptics.selectionAsync();
-    }
+    if (Platform.OS !== "web") await Haptics.selectionAsync();
     onSelect(model);
     setOpen(false);
   };
@@ -38,15 +35,32 @@ export function ModelPicker({ selected, onSelect }: Props) {
   return (
     <>
       <Pressable
-        style={[styles.trigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+        style={[
+          styles.trigger,
+          { backgroundColor: colors.secondary, borderColor: colors.border },
+        ]}
         onPress={() => setOpen(true)}
       >
         <View style={[styles.dot, { backgroundColor: selected.color }]} />
-        <Text style={[styles.triggerText, { color: colors.foreground }]}>{selected.name}</Text>
+        <Text style={[styles.triggerText, { color: colors.foreground }]}>
+          {selected.name}
+        </Text>
+        {selected.badge && (
+          <View style={[styles.miniTag, { backgroundColor: `${selected.color}25` }]}>
+            <Text style={[styles.miniTagText, { color: selected.color }]}>
+              {selected.badge}
+            </Text>
+          </View>
+        )}
         <Feather name="chevron-down" size={14} color={colors.mutedForeground} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal
+        visible={open}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOpen(false)}
+      >
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
         <View
           style={[
@@ -59,9 +73,13 @@ export function ModelPicker({ selected, onSelect }: Props) {
           ]}
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          <Text style={[styles.sheetTitle, { color: colors.foreground }]}>Choose AI Model</Text>
+          <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
+            Choose AI Model
+          </Text>
 
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>BUILT-IN</Text>
+          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+            BUILT-IN
+          </Text>
           {builtIn.map((model) => (
             <ModelRow
               key={model.id}
@@ -71,7 +89,14 @@ export function ModelPicker({ selected, onSelect }: Props) {
             />
           ))}
 
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>EXTERNAL</Text>
+          <Text
+            style={[
+              styles.sectionLabel,
+              { color: colors.mutedForeground, marginTop: 8 },
+            ]}
+          >
+            EXTERNAL
+          </Text>
           {external.map((model) => (
             <ModelRow
               key={model.id}
@@ -107,21 +132,49 @@ function ModelRow({
       ]}
       onPress={onPress}
     >
-      <View style={[styles.modelIcon, { backgroundColor: `${model.color}20` }]}>
-        <Feather name={model.icon as keyof typeof Feather.glyphMap} size={18} color={model.color} />
+      <View
+        style={[styles.modelIcon, { backgroundColor: `${model.color}20` }]}
+      >
+        <Feather
+          name={model.icon as keyof typeof Feather.glyphMap}
+          size={18}
+          color={model.color}
+        />
       </View>
       <View style={styles.modelInfo}>
         <View style={styles.modelNameRow}>
-          <Text style={[styles.modelName, { color: colors.foreground }]}>{model.name}</Text>
+          <Text style={[styles.modelName, { color: colors.foreground }]}>
+            {model.name}
+          </Text>
+          {model.badge && (
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: `${model.color}20` },
+              ]}
+            >
+              <Text style={[styles.badgeText, { color: model.color }]}>
+                {model.badge}
+              </Text>
+            </View>
+          )}
           {isExternal && (
-            <View style={[styles.externalBadge, { backgroundColor: colors.muted }]}>
-              <Text style={[styles.externalText, { color: colors.mutedForeground }]}>External</Text>
+            <View style={[styles.badge, { backgroundColor: colors.muted }]}>
+              <Text
+                style={[styles.badgeText, { color: colors.mutedForeground }]}
+              >
+                External
+              </Text>
             </View>
           )}
         </View>
-        <Text style={[styles.modelDesc, { color: colors.mutedForeground }]}>{model.description}</Text>
+        <Text style={[styles.modelDesc, { color: colors.mutedForeground }]}>
+          {model.description}
+        </Text>
       </View>
-      {selected && <Feather name="check" size={16} color={colors.primary} />}
+      {selected && (
+        <Feather name="check" size={16} color={colors.primary} />
+      )}
     </Pressable>
   );
 }
@@ -136,19 +189,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  triggerText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  miniTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
-  triggerText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
-  },
+  miniTagText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)" },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -173,7 +222,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     letterSpacing: 1,
     marginBottom: 8,
-    marginTop: 8,
   },
   modelRow: {
     flexDirection: "row",
@@ -191,30 +239,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  modelInfo: {
-    flex: 1,
-  },
+  modelInfo: { flex: 1 },
   modelNameRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    flexWrap: "wrap",
   },
-  modelName: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
-  modelDesc: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-  },
-  externalBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  externalText: {
-    fontSize: 10,
-    fontFamily: "Inter_500Medium",
-  },
+  modelName: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  modelDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  badge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  badgeText: { fontSize: 10, fontFamily: "Inter_500Medium" },
 });
