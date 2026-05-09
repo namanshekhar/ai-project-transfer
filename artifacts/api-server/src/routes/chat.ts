@@ -5,9 +5,10 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 const router = Router();
 
 router.post("/openai", async (req, res) => {
-  const { messages, model = "gpt-5.4" } = req.body as {
+  const { messages, model = "gpt-5.4", systemPrompt } = req.body as {
     messages: { role: "user" | "assistant" | "system"; content: string }[];
     model?: string;
+    systemPrompt?: string;
   };
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -15,10 +16,18 @@ router.post("/openai", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
 
   try {
+    const systemContent = systemPrompt ??
+      "You are Mogus AI — a powerful and friendly AI assistant for creators. Help with script writing, content creation, ideation, and problem-solving. Be concise, creative, and engaging.";
+
+    const allMessages = [
+      { role: "system" as const, content: systemContent },
+      ...messages.filter((m) => m.role !== "system"),
+    ];
+
     const stream = await openai.chat.completions.create({
       model,
       max_completion_tokens: 8192,
-      messages,
+      messages: allMessages,
       stream: true,
     });
 
@@ -33,15 +42,16 @@ router.post("/openai", async (req, res) => {
     res.end();
   } catch (err) {
     req.log?.error(err, "OpenAI chat error");
-    res.write(`data: ${JSON.stringify({ error: "Failed to get response from OpenAI" })}\n\n`);
+    res.write(`data: ${JSON.stringify({ error: "Failed to get response" })}\n\n`);
     res.end();
   }
 });
 
 router.post("/anthropic", async (req, res) => {
-  const { messages, model = "claude-sonnet-4-6" } = req.body as {
+  const { messages, model = "claude-sonnet-4-6", systemPrompt } = req.body as {
     messages: { role: "user" | "assistant"; content: string }[];
     model?: string;
+    systemPrompt?: string;
   };
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -49,10 +59,14 @@ router.post("/anthropic", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
 
   try {
+    const systemContent = systemPrompt ??
+      "You are Mogus AI powered by Claude — a thoughtful, versatile AI assistant. Be helpful, honest, and thorough.";
+
     const stream = anthropic.messages.stream({
       model,
       max_tokens: 8192,
-      messages,
+      system: systemContent,
+      messages: messages.filter((m) => m.role !== "system") as { role: "user" | "assistant"; content: string }[],
     });
 
     for await (const event of stream) {
@@ -74,8 +88,9 @@ router.post("/anthropic", async (req, res) => {
 });
 
 router.post("/replit", async (req, res) => {
-  const { messages } = req.body as {
+  const { messages, systemPrompt } = req.body as {
     messages: { role: "user" | "assistant" | "system"; content: string }[];
+    systemPrompt?: string;
   };
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -83,9 +98,10 @@ router.post("/replit", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
 
   try {
-    const systemMsg = messages.find((m) => m.role === "system");
-    const chatMessages = messages.filter((m) => m.role !== "system");
+    const systemContent = systemPrompt ??
+      "You are Replit AI inside Mogus AI, a world-class coding assistant. Help users write, debug, explain, and improve code. Always format code in markdown code blocks with the language specified. Be precise, thorough, and beginner-friendly.";
 
+    const chatMessages = messages.filter((m) => m.role !== "system");
     const inputItems = chatMessages.map((m) => ({
       role: m.role as "user" | "assistant",
       content: m.content,
@@ -93,8 +109,7 @@ router.post("/replit", async (req, res) => {
 
     const stream = await openai.responses.create({
       model: "gpt-5.3-codex",
-      instructions: systemMsg?.content ??
-        "You are Replit AI inside Mogus AI, a world-class coding assistant. Help users write, debug, explain, and improve code. Always format code in markdown code blocks with the language specified. Be precise, thorough, and beginner-friendly.",
+      instructions: systemContent,
       input: inputItems,
       stream: true,
       max_output_tokens: 8192,
@@ -112,7 +127,7 @@ router.post("/replit", async (req, res) => {
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (err) {
-    req.log?.error(err, "Replit AI (codex) error");
+    req.log?.error(err, "Replit AI error");
     res.write(`data: ${JSON.stringify({ error: "Failed to get response from Replit AI" })}\n\n`);
     res.end();
   }

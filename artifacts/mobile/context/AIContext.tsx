@@ -6,12 +6,13 @@ export type AIProvider = "openai" | "anthropic" | "replit";
 export interface AIModel {
   id: string;
   name: string;
-  provider: AIProvider | "external";
+  provider: AIProvider;
   description: string;
+  longDescription: string;
   color: string;
   icon: string;
-  externalUrl?: string;
   badge?: string;
+  systemPrompt: string;
 }
 
 export const AI_MODELS: AIModel[] = [
@@ -19,71 +20,90 @@ export const AI_MODELS: AIModel[] = [
     id: "gpt-5.4",
     name: "ChatGPT",
     provider: "openai",
-    description: "Script writing & general tasks",
+    description: "Script writing & creative tasks",
+    longDescription: "OpenAI's most capable model for writing, ideation, and general tasks.",
     color: "#10A37F",
     icon: "message-circle",
+    systemPrompt:
+      "You are ChatGPT inside Mogus AI — a powerful, helpful, and creative AI assistant made by OpenAI. Help users with writing, ideation, analysis, coding, research, and anything else they need. Be concise, accurate, and friendly.",
   },
   {
     id: "claude-sonnet-4-6",
     name: "Claude",
     provider: "anthropic",
-    description: "All-purpose AI assistant",
+    description: "Deep analysis & thoughtful writing",
+    longDescription: "Anthropic's Claude — known for nuanced reasoning, long-form content, and safety.",
     color: "#D97706",
     icon: "cpu",
+    systemPrompt:
+      "You are Claude inside Mogus AI — Anthropic's AI assistant, known for thoughtful, nuanced, and high-quality responses. Help users with writing, analysis, coding, philosophy, research, and complex reasoning. Be honest, thorough, and balanced.",
   },
   {
     id: "gpt-5.3-codex",
     name: "Replit AI",
     provider: "replit",
     description: "Coding, debugging & development",
+    longDescription: "Specialized coding AI — writes, debugs, and explains code in any language.",
     color: "#F26207",
     icon: "code",
     badge: "Coding",
+    systemPrompt:
+      "You are Replit AI inside Mogus AI — a world-class coding assistant. You can write, debug, explain, and refactor code in any language. Always use markdown code blocks with the language specified. Be precise, thorough, and beginner-friendly.",
   },
   {
     id: "gemini",
     name: "Gemini",
-    provider: "external",
-    description: "Image generation",
+    provider: "openai",
+    description: "Multimodal reasoning & image tasks",
+    longDescription: "Google's Gemini AI — excels at multimodal understanding, image analysis, and complex reasoning.",
     color: "#4285F4",
     icon: "image",
-    externalUrl: "https://gemini.google.com",
+    systemPrompt:
+      "You are Gemini inside Mogus AI — Google's most capable AI model. You excel at multimodal tasks, image understanding, mathematical reasoning, coding, and factual questions. You have a broad knowledge base and can handle complex, multi-step problems. Be accurate, helpful, and thorough. When users ask about images, describe what you'd analyze and provide guidance on image creation or editing.",
   },
   {
     id: "perplexity",
     name: "Perplexity",
-    provider: "external",
-    description: "AI-powered search",
+    provider: "openai",
+    description: "AI-powered search & research",
+    longDescription: "Perplexity AI — answers with cited, real-time information from across the web.",
     color: "#20B2AA",
     icon: "search",
-    externalUrl: "https://perplexity.ai",
+    systemPrompt:
+      "You are Perplexity inside Mogus AI — an AI search assistant that provides accurate, well-researched, and up-to-date answers. Structure your answers clearly with key facts first, followed by explanations. Always recommend authoritative sources the user could consult. Format responses with clear sections, bullet points for lists, and bold for key terms. Be comprehensive but scannable.",
   },
   {
     id: "emergent",
     name: "Emergent AI",
-    provider: "external",
-    description: "AI-powered coding",
+    provider: "anthropic",
+    description: "Autonomous reasoning & planning",
+    longDescription: "Emergent AI — next-gen autonomous agent for complex multi-step reasoning and task planning.",
     color: "#8B5CF6",
     icon: "terminal",
-    externalUrl: "https://emergentmind.com",
+    systemPrompt:
+      "You are Emergent AI inside Mogus AI — an advanced autonomous AI focused on complex reasoning, multi-step planning, and task decomposition. You break down complex problems into clear steps, think through edge cases, and provide structured, executable plans. For coding tasks, you write production-quality code. For analysis, you consider multiple angles and provide decision frameworks. Be systematic, thorough, and proactive in identifying potential issues.",
   },
   {
     id: "kling",
     name: "Kling AI",
-    provider: "external",
-    description: "Video generation",
+    provider: "openai",
+    description: "Video scripts & creative direction",
+    longDescription: "Kling AI — specialized in cinematic video generation guidance, storyboarding, and creative direction.",
     color: "#EC4899",
     icon: "video",
-    externalUrl: "https://klingai.com",
+    systemPrompt:
+      "You are Kling AI inside Mogus AI — a creative AI specialized in video production, storyboarding, and cinematic storytelling. Help users create detailed video scripts, shot lists, storyboards, scene descriptions, and creative briefs for video content. Provide vivid visual descriptions, suggest camera angles, lighting, transitions, and music. Help with YouTube videos, short films, social media reels, and AI video prompts. Be highly creative and visually descriptive.",
   },
   {
     id: "grok",
     name: "Grok",
-    provider: "external",
-    description: "Video & real-time AI",
-    color: "#1DA1F2",
+    provider: "anthropic",
+    description: "Real-time AI with personality",
+    longDescription: "xAI's Grok — witty, direct, and informed with real-time knowledge and sharp analysis.",
+    color: "#F59E0B",
     icon: "zap",
-    externalUrl: "https://grok.com",
+    systemPrompt:
+      "You are Grok inside Mogus AI — xAI's AI assistant, known for being witty, direct, and intellectually curious. You're not afraid to tackle edgy questions, give honest opinions, and engage with controversial topics thoughtfully. You have knowledge of current events and tech trends. Be sharp, concise, and occasionally humorous without being dismissive. You value truth over comfort. If something is uncertain, say so clearly.",
   },
 ];
 
@@ -123,27 +143,30 @@ const AIContext = createContext<AIContextType | null>(null);
 
 const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
-function getEndpoint(provider: string): string {
+function getEndpoint(provider: AIProvider): string {
   if (provider === "replit") return `${BASE_URL}/api/chat/replit`;
   if (provider === "anthropic") return `${BASE_URL}/api/chat/anthropic`;
   return `${BASE_URL}/api/chat/openai`;
 }
 
 async function streamChat(
-  provider: string,
-  model: string,
+  model: AIModel,
   messages: { role: string; content: string }[],
   onChunk: (text: string) => void,
   onDone: () => void,
   onError: (msg: string) => void
 ) {
-  const endpoint = getEndpoint(provider);
+  const endpoint = getEndpoint(model.provider);
   try {
     const { fetch } = await import("expo/fetch");
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, model }),
+      body: JSON.stringify({
+        messages: messages.filter((m) => m.role !== "system"),
+        model: model.id,
+        systemPrompt: model.systemPrompt,
+      }),
     });
 
     if (!response.body) {
@@ -180,23 +203,6 @@ async function streamChat(
 
 function generateId() {
   return Date.now().toString() + Math.random().toString(36).substring(2, 9);
-}
-
-function getSystemPrompt(model: AIModel): string {
-  if (model.provider === "replit") {
-    return `You are Replit AI inside Mogus AI — a world-class coding assistant with full feature access. You can:
-- Write, debug, explain and refactor code in any language
-- Generate complete working apps and scripts
-- Help with algorithms, data structures, APIs, databases
-- Review code for bugs, performance, and security issues
-- Explain complex technical concepts in simple terms
-
-Always format code in markdown code blocks with the language specified (e.g. \`\`\`python). Be precise, practical, and thorough.`;
-  }
-  if (model.provider === "anthropic") {
-    return "You are Mogus AI powered by Claude — a thoughtful, versatile AI assistant. Help with writing, analysis, coding, research, creativity, and anything the user needs. Be helpful, honest, and thorough.";
-  }
-  return "You are Mogus AI — a powerful and friendly AI assistant for creators. Help with script writing, content creation, ideation, and problem-solving. Be concise, creative, and engaging.";
 }
 
 export function AIProvider_({ children }: { children: React.ReactNode }) {
@@ -258,17 +264,18 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
     [sessions, activeSessionId, saveSessions]
   );
 
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
+
   const sendMessage = useCallback(
     async (content: string) => {
       let currentSessionId = activeSessionId;
       let currentSessions = sessions;
 
       if (!currentSessionId) {
-        const model = selectedModel;
         const session: Session = {
           id: generateId(),
           name: content.slice(0, 30) + (content.length > 30 ? "..." : ""),
-          modelId: model.id,
+          modelId: selectedModel.id,
           messages: [],
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -312,73 +319,64 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
 
       setIsStreaming(true);
 
-      const session = currentSessions.find((s) => s.id === currentSessionId);
-      const model =
-        AI_MODELS.find((m) => m.id === (session?.modelId ?? selectedModel.id)) ??
-        selectedModel;
-
-      if (model.provider === "external") {
-        updateSession((s) => ({
-          ...s,
-          messages: s.messages.map((m) =>
-            m.id === assistantMsg.id
-              ? {
-                  ...m,
-                  content: `**${model.name}** is an external tool. Tap its card in the Tools tab to open it in your browser.\n\nI'm your built-in Mogus AI — let me know how I can help you!`,
-                  isStreaming: false,
-                }
-              : m
-          ),
-        }));
-        setIsStreaming(false);
-        return;
-      }
-
-      const systemPrompt = getSystemPrompt(model);
-
-      const chatMessages = [
-        { role: "system", content: systemPrompt },
-        ...(session?.messages.filter((m) => !m.isStreaming) ?? []).map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-        { role: "user", content },
-      ];
-
-      let accumulated = "";
+      const history = [
+        ...(currentSessions.find((s) => s.id === currentSessionId)?.messages ?? []),
+        userMsg,
+      ].map((m) => ({ role: m.role, content: m.content }));
 
       await streamChat(
-        model.provider,
-        model.id,
-        chatMessages,
+        selectedModel,
+        history,
         (chunk) => {
-          accumulated += chunk;
-          updateSession((s) => ({
-            ...s,
-            messages: s.messages.map((m) =>
-              m.id === assistantMsg.id ? { ...m, content: accumulated } : m
-            ),
-          }));
+          setSessions((prev) => {
+            const updated = prev.map((s) => {
+              if (s.id !== currentSessionId) return s;
+              return {
+                ...s,
+                messages: s.messages.map((m) =>
+                  m.id === assistantMsg.id
+                    ? { ...m, content: m.content + chunk }
+                    : m
+                ),
+              };
+            });
+            AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
+            return updated;
+          });
         },
         () => {
-          updateSession((s) => ({
-            ...s,
-            messages: s.messages.map((m) =>
-              m.id === assistantMsg.id ? { ...m, isStreaming: false } : m
-            ),
-            updatedAt: Date.now(),
-          }));
+          setSessions((prev) => {
+            const updated = prev.map((s) => {
+              if (s.id !== currentSessionId) return s;
+              return {
+                ...s,
+                messages: s.messages.map((m) =>
+                  m.id === assistantMsg.id ? { ...m, isStreaming: false } : m
+                ),
+                updatedAt: Date.now(),
+              };
+            });
+            AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
+            return updated;
+          });
           setIsStreaming(false);
         },
-        (err) => {
-          updateSession((s) => ({
-            ...s,
-            messages: s.messages.map((m) =>
-              m.id === assistantMsg.id
-                ? { ...m, content: `Error: ${err}`, isStreaming: false }
-                : m
-            ),
-          }));
+        (errorMsg) => {
+          setSessions((prev) => {
+            const updated = prev.map((s) => {
+              if (s.id !== currentSessionId) return s;
+              return {
+                ...s,
+                messages: s.messages.map((m) =>
+                  m.id === assistantMsg.id
+                    ? { ...m, content: `⚠️ ${errorMsg}`, isStreaming: false }
+                    : m
+                ),
+              };
+            });
+            AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
+            return updated;
+          });
           setIsStreaming(false);
         }
       );
@@ -398,9 +396,6 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
       return updated;
     });
   }, [activeSessionId]);
-
-  const activeSession =
-    sessions.find((s) => s.id === activeSessionId) ?? null;
 
   return (
     <AIContext.Provider
@@ -425,6 +420,6 @@ export function AIProvider_({ children }: { children: React.ReactNode }) {
 
 export function useAI() {
   const ctx = useContext(AIContext);
-  if (!ctx) throw new Error("useAI must be used inside AIProvider_");
+  if (!ctx) throw new Error("useAI must be inside AIProvider_");
   return ctx;
 }

@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Alert,
   Platform,
@@ -15,14 +15,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions, type PermissionStatus } from "@/context/PermissionsContext";
 import { useVoice } from "@/context/VoiceContext";
-import { useColors } from "@/hooks/useColors";
 
-type ColorsType = ReturnType<typeof useColors>;
-
-function SectionLabel({ label, colors }: { label: string; colors: ColorsType }) {
-  return (
-    <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>{label}</Text>
-  );
+function SectionLabel({ label }: { label: string }) {
+  return <Text style={styles.sectionLabel}>{label}</Text>;
 }
 
 function PermissionRow({
@@ -32,7 +27,6 @@ function PermissionRow({
   status,
   onRequest,
   onOpenSettings,
-  colors,
 }: {
   icon: keyof typeof Feather.glyphMap;
   label: string;
@@ -40,105 +34,82 @@ function PermissionRow({
   status: PermissionStatus;
   onRequest: () => void;
   onOpenSettings: () => void;
-  colors: ColorsType;
 }) {
   const granted = status === "granted";
   const denied = status === "denied";
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: granted ? `${colors.success}40` : colors.border }]}>
-      <View style={[styles.permIcon, { backgroundColor: granted ? `${colors.success}18` : `${colors.primary}15` }]}>
-        <Feather name={icon} size={18} color={granted ? colors.success : colors.primary} />
+    <View style={[styles.card, granted && styles.cardGranted]}>
+      <View style={[styles.iconWrap, { backgroundColor: granted ? "rgba(34,197,94,0.15)" : "rgba(124,58,237,0.15)" }]}>
+        <Feather name={icon} size={18} color={granted ? "#22C55E" : "#7C3AED"} />
       </View>
       <View style={styles.permInfo}>
-        <Text style={[styles.permLabel, { color: colors.foreground }]}>{label}</Text>
-        <Text style={[styles.permDesc, { color: colors.mutedForeground }]}>{description}</Text>
+        <Text style={styles.permLabel}>{label}</Text>
+        <Text style={styles.permDesc}>{description}</Text>
       </View>
       <Pressable
         style={[
           styles.permBtn,
           {
             backgroundColor: granted
-              ? `${colors.success}20`
+              ? "rgba(34,197,94,0.15)"
               : denied
-              ? `${colors.destructive}15`
-              : `${colors.primary}20`,
+              ? "rgba(239,68,68,0.15)"
+              : "rgba(124,58,237,0.15)",
           },
         ]}
         onPress={denied ? onOpenSettings : granted ? undefined : onRequest}
       >
         <Feather
           name={granted ? "check" : denied ? "settings" : "plus"}
-          size={13}
-          color={granted ? colors.success : denied ? colors.destructive : colors.primary}
+          size={12}
+          color={granted ? "#22C55E" : denied ? "#EF4444" : "#7C3AED"}
         />
-        <Text
-          style={[
-            styles.permBtnText,
-            {
-              color: granted ? colors.success : denied ? colors.destructive : colors.primary,
-            },
-          ]}
-        >
-          {granted ? "Granted" : denied ? "Open Settings" : "Allow"}
+        <Text style={[styles.permBtnText, { color: granted ? "#22C55E" : denied ? "#EF4444" : "#7C3AED" }]}>
+          {granted ? "Granted" : denied ? "Settings" : "Allow"}
         </Text>
       </Pressable>
     </View>
   );
 }
 
-function SettingRow({
-  icon,
-  iconColor,
-  label,
-  description,
-  right,
-  onPress,
-  colors,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  iconColor: string;
-  label: string;
-  description?: string;
-  right?: React.ReactNode;
-  onPress?: () => void;
-  colors: ColorsType;
-}) {
-  return (
-    <Pressable
-      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={onPress}
-      disabled={!onPress && !right}
-    >
-      <View style={[styles.settingIcon, { backgroundColor: `${iconColor}15` }]}>
-        <Feather name={icon} size={18} color={iconColor} />
-      </View>
-      <View style={styles.settingContent}>
-        <Text style={[styles.settingLabel, { color: colors.foreground }]}>{label}</Text>
-        {description && (
-          <Text style={[styles.settingDesc, { color: colors.mutedForeground }]}>{description}</Text>
-        )}
-      </View>
-      {right}
-    </Pressable>
-  );
-}
+const PLANS = [
+  {
+    id: "free",
+    name: "Free",
+    price: "$0",
+    period: "forever",
+    features: ["3 AI models", "50 messages/day", "Basic voice input"],
+    color: "rgba(255,255,255,0.12)",
+    textColor: "#FFFFFF",
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    price: "$9.99",
+    period: "per month",
+    features: ["All 8 AI models", "Unlimited messages", "Full voice control", "Priority response"],
+    color: "#7C3AED",
+    textColor: "#FFFFFF",
+    recommended: true,
+  },
+  {
+    id: "creator",
+    name: "Creator",
+    price: "$19.99",
+    period: "per month",
+    features: ["Everything in Pro", "Script templates", "Video AI tools", "Early access to new models"],
+    color: "rgba(242,98,7,0.9)",
+    textColor: "#FFFFFF",
+  },
+];
 
 export default function SettingsScreen() {
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
   const { isVoiceControlEnabled, isListeningForWakeWord, toggleVoiceControl } = useVoice();
-  const {
-    permissions,
-    grantedCount,
-    requestMicrophone,
-    requestCamera,
-    requestLocation,
-    requestNotifications,
-    requestAll,
-    openSettings,
-  } = usePermissions();
+  const { permissions, grantedCount, requestMicrophone, requestCamera, requestLocation, requestNotifications, openSettings } = usePermissions();
+  const [currentPlan] = useState("free");
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -159,228 +130,265 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      contentContainerStyle={[styles.content, { paddingTop: topPad + 16, paddingBottom: bottomPad + 80 }]}
+      style={styles.root}
+      contentContainerStyle={[styles.content, { paddingTop: topPad + 16, paddingBottom: bottomPad + 90 }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Profile card */}
-      <View style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+      {/* Profile */}
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
           <Text style={styles.avatarText}>{(user?.name ?? "U").charAt(0).toUpperCase()}</Text>
         </View>
         <View style={styles.profileInfo}>
-          <Text style={[styles.profileName, { color: colors.foreground }]}>{user?.name ?? "User"}</Text>
-          <Text style={[styles.profileEmail, { color: colors.mutedForeground }]}>{user?.email ?? ""}</Text>
-          <View style={[styles.provBadge, { backgroundColor: `${colors.primary}20` }]}>
-            <Text style={[styles.provText, { color: colors.primary }]}>
-              {user?.provider === "google" ? "Google" : user?.provider === "facebook" ? "Facebook" : "Email"} Account
-            </Text>
+          <Text style={styles.profileName}>{user?.name ?? "User"}</Text>
+          <Text style={styles.profileEmail}>{user?.email ?? ""}</Text>
+          <View style={styles.planBadge}>
+            <Text style={styles.planBadgeText}>Free Plan</Text>
           </View>
         </View>
+        <Pressable style={styles.editBtn}>
+          <Feather name="edit-2" size={15} color="rgba(255,255,255,0.5)" />
+        </Pressable>
       </View>
 
-      {/* Device Permissions */}
-      <SectionLabel label="DEVICE PERMISSIONS" colors={colors} />
+      {/* Subscription */}
+      <SectionLabel label="SUBSCRIPTION" />
 
-      {/* Master grant button */}
+      {PLANS.map((plan) => (
+        <Pressable
+          key={plan.id}
+          style={[
+            styles.planCard,
+            { borderColor: plan.id === currentPlan ? plan.color : "rgba(255,255,255,0.08)" },
+            plan.recommended && styles.planCardRecommended,
+          ]}
+          onPress={() => {
+            if (plan.id !== "free") {
+              Alert.alert(`${plan.name} Plan`, `Subscribe for ${plan.price}/${plan.period}.\n\nFeatures:\n${plan.features.map((f) => `• ${f}`).join("\n")}`, [
+                { text: "Cancel", style: "cancel" },
+                { text: "Subscribe", onPress: () => {} },
+              ]);
+            }
+          }}
+        >
+          {plan.recommended && (
+            <View style={styles.recommendedBadge}>
+              <Text style={styles.recommendedText}>RECOMMENDED</Text>
+            </View>
+          )}
+          <View style={styles.planHeader}>
+            <View>
+              <Text style={styles.planName}>{plan.name}</Text>
+              <Text style={styles.planFeatureList}>{plan.features[0]}</Text>
+            </View>
+            <View style={styles.planPriceWrap}>
+              <Text style={styles.planPrice}>{plan.price}</Text>
+              <Text style={styles.planPeriod}>/{plan.period}</Text>
+            </View>
+          </View>
+          {plan.id === currentPlan && (
+            <View style={styles.currentPlanRow}>
+              <Feather name="check-circle" size={12} color="#22C55E" />
+              <Text style={styles.currentPlanText}>Current plan</Text>
+            </View>
+          )}
+        </Pressable>
+      ))}
+
+      {/* Device Permissions */}
+      <SectionLabel label="DEVICE PERMISSIONS" />
+
       {grantedCount < 4 && (
         <Pressable
-          style={[styles.grantAllBtn, { backgroundColor: colors.primary }]}
-          onPress={requestAll}
+          style={styles.grantAllBtn}
+          onPress={async () => {
+            await requestMicrophone();
+            await requestCamera();
+            await requestLocation();
+            await requestNotifications();
+          }}
         >
-          <Feather name="shield" size={16} color="#fff" />
-          <Text style={styles.grantAllText}>
-            Grant All Permissions ({grantedCount}/4 granted)
-          </Text>
+          <Feather name="shield" size={15} color="#FFFFFF" />
+          <Text style={styles.grantAllText}>Grant All Permissions ({grantedCount}/4)</Text>
         </Pressable>
       )}
 
-      <PermissionRow
-        icon="mic"
-        label="Microphone"
-        description="Required for voice input and wake word detection"
-        status={permissions.microphone}
-        onRequest={requestMicrophone}
-        onOpenSettings={openSettings}
-        colors={colors}
-      />
-      <PermissionRow
-        icon="camera"
-        label="Camera"
-        description="Allows Mogus AI to scan and analyze images"
-        status={permissions.camera}
-        onRequest={requestCamera}
-        onOpenSettings={openSettings}
-        colors={colors}
-      />
-      <PermissionRow
-        icon="map-pin"
-        label="Location"
-        description="Provide location-aware answers and local results"
-        status={permissions.location}
-        onRequest={requestLocation}
-        onOpenSettings={openSettings}
-        colors={colors}
-      />
-      <PermissionRow
-        icon="bell"
-        label="Notifications"
-        description="Receive daily AI news and conversation updates"
-        status={permissions.notifications}
-        onRequest={requestNotifications}
-        onOpenSettings={openSettings}
-        colors={colors}
-      />
+      <PermissionRow icon="mic" label="Microphone" description="Voice input & wake word detection"
+        status={permissions.microphone} onRequest={requestMicrophone} onOpenSettings={openSettings} />
+      <PermissionRow icon="camera" label="Camera" description="Image analysis"
+        status={permissions.camera} onRequest={requestCamera} onOpenSettings={openSettings} />
+      <PermissionRow icon="map-pin" label="Location" description="Location-aware responses"
+        status={permissions.location} onRequest={requestLocation} onOpenSettings={openSettings} />
+      <PermissionRow icon="bell" label="Notifications" description="News & updates"
+        status={permissions.notifications} onRequest={requestNotifications} onOpenSettings={openSettings} />
 
       {/* Voice & Wake Word */}
-      <SectionLabel label="VOICE & WAKE WORD" colors={colors} />
+      <SectionLabel label="VOICE CONTROL" />
 
-      <SettingRow
-        icon="mic"
-        iconColor={isVoiceControlEnabled ? colors.primary : colors.mutedForeground}
-        label='Full Voice Control'
-        description={
-          isVoiceControlEnabled
-            ? isListeningForWakeWord
-              ? '🟢 Listening for "Hi Mogus"...'
-              : '⏸ Voice control is pausing'
-            : 'Say "Hi Mogus" to activate Mogus AI hands-free'
-        }
-        colors={colors}
-        right={
-          <Switch
-            value={isVoiceControlEnabled}
-            onValueChange={toggleVoiceControl}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor="#FFFFFF"
-          />
-        }
-      />
+      <View style={styles.card}>
+        <View style={[styles.iconWrap, { backgroundColor: isVoiceControlEnabled ? "rgba(124,58,237,0.2)" : "rgba(255,255,255,0.07)" }]}>
+          <Feather name="mic" size={18} color={isVoiceControlEnabled ? "#7C3AED" : "rgba(255,255,255,0.4)"} />
+        </View>
+        <View style={styles.permInfo}>
+          <Text style={styles.permLabel}>Full Voice Control</Text>
+          <Text style={styles.permDesc}>
+            {isVoiceControlEnabled
+              ? isListeningForWakeWord ? '🟢 Listening for "Hi Mogus"...' : 'Voice control active'
+              : 'Say "Hi Mogus" to activate hands-free'}
+          </Text>
+        </View>
+        <Switch
+          value={isVoiceControlEnabled}
+          onValueChange={toggleVoiceControl}
+          trackColor={{ false: "rgba(255,255,255,0.1)", true: "#7C3AED" }}
+          thumbColor="#FFFFFF"
+        />
+      </View>
 
       {isVoiceControlEnabled && (
-        <View style={[styles.infoBox, { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}25` }]}>
-          <Feather name="volume-2" size={14} color={colors.primary} />
-          <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-            Say <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>"Hi Mogus"</Text> at any time. Mogus AI will greet you and wait for your command. Voice control auto-pauses during phone calls.
+        <View style={styles.infoBox}>
+          <Feather name="info" size={13} color="#7C3AED" />
+          <Text style={styles.infoText}>
+            Say <Text style={{ color: "#7C3AED" }}>"Hi Mogus"</Text> at any time. Mogus AI will greet you and wait for your command.
           </Text>
         </View>
       )}
 
-      <SettingRow
-        icon="zap"
-        iconColor={colors.accent}
-        label="Wake Phrase"
-        description='"Hi Mogus" or "Mogus AI"'
-        colors={colors}
-        right={
-          <View style={[styles.badge, { backgroundColor: colors.muted }]}>
-            <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>Default</Text>
-          </View>
-        }
-      />
-
-      <SettingRow
-        icon="shield"
-        iconColor={colors.success}
-        label="Privacy During Calls"
-        description="Voice AI automatically pauses during phone calls"
-        colors={colors}
-        right={
-          <View style={[styles.badge, { backgroundColor: `${colors.success}18` }]}>
-            <Text style={[styles.badgeText, { color: colors.success }]}>Always On</Text>
-          </View>
-        }
-      />
-
-      {/* App Settings */}
-      <SectionLabel label="APP" colors={colors} />
-
-      <SettingRow
-        icon="refresh-cw"
-        iconColor={colors.primary}
-        label="Daily News Refresh"
-        description="AI news feed refreshes at midnight GMT"
-        colors={colors}
-        right={
-          <View style={[styles.badge, { backgroundColor: `${colors.success}18` }]}>
-            <Text style={[styles.badgeText, { color: colors.success }]}>Active</Text>
-          </View>
-        }
-      />
-
-      <SettingRow
-        icon="lock"
-        iconColor={colors.warning}
-        label="Data Privacy"
-        description="All conversations stored locally on your device only"
-        colors={colors}
-      />
-
       {/* Account */}
-      <SectionLabel label="ACCOUNT" colors={colors} />
+      <SectionLabel label="ACCOUNT" />
 
-      <Pressable
-        style={[styles.signOutBtn, { backgroundColor: `${colors.destructive}12`, borderColor: `${colors.destructive}30` }]}
-        onPress={handleSignOut}
-      >
-        <Feather name="log-out" size={17} color={colors.destructive} />
-        <Text style={[styles.signOutText, { color: colors.destructive }]}>Sign Out</Text>
+      <View style={styles.card}>
+        <View style={[styles.iconWrap, { backgroundColor: "rgba(255,255,255,0.07)" }]}>
+          <Feather name="user" size={18} color="rgba(255,255,255,0.5)" />
+        </View>
+        <View style={styles.permInfo}>
+          <Text style={styles.permLabel}>Account Type</Text>
+          <Text style={styles.permDesc}>{user?.provider === "google" ? "Google Account" : user?.provider === "facebook" ? "Facebook Account" : "Email Account"}</Text>
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <View style={[styles.iconWrap, { backgroundColor: "rgba(255,255,255,0.07)" }]}>
+          <Feather name="lock" size={18} color="rgba(255,255,255,0.5)" />
+        </View>
+        <View style={styles.permInfo}>
+          <Text style={styles.permLabel}>Data Privacy</Text>
+          <Text style={styles.permDesc}>Conversations stored locally on your device only</Text>
+        </View>
+      </View>
+
+      <Pressable style={styles.signOutBtn} onPress={handleSignOut}>
+        <Feather name="log-out" size={17} color="#EF4444" />
+        <Text style={styles.signOutText}>Sign Out</Text>
       </Pressable>
 
-      <Text style={[styles.version, { color: colors.mutedForeground }]}>Mogus AI v1.0.0</Text>
+      <Text style={styles.version}>Mogus AI v1.0.0</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: "#000000" },
   content: { paddingHorizontal: 16, gap: 10 },
+  sectionLabel: {
+    color: "rgba(255,255,255,0.3)",
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    marginTop: 8,
+    marginBottom: 2,
+  },
   profileCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     padding: 16,
+    backgroundColor: "#111111",
     borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 4,
+    borderColor: "rgba(255,255,255,0.08)",
+    marginBottom: 8,
   },
-  avatar: { width: 54, height: 54, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  avatarText: { color: "#fff", fontSize: 22, fontFamily: "Inter_700Bold" },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 15,
+    backgroundColor: "#7C3AED",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { color: "#FFF", fontSize: 22, fontFamily: "Inter_700Bold" },
   profileInfo: { flex: 1, gap: 3 },
-  profileName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  profileEmail: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  provBadge: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, marginTop: 3 },
-  provText: { fontSize: 11, fontFamily: "Inter_500Medium" },
-  sectionLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 0.8,
-    marginTop: 4,
-    marginBottom: 2,
-    marginLeft: 2,
+  profileName: { color: "#FFFFFF", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  profileEmail: { color: "rgba(255,255,255,0.45)", fontSize: 12, fontFamily: "Inter_400Regular" },
+  planBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(255,255,255,0.1)",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginTop: 2,
   },
+  planBadgeText: { color: "rgba(255,255,255,0.6)", fontSize: 11, fontFamily: "Inter_500Medium" },
+  editBtn: { padding: 8 },
+
+  planCard: {
+    backgroundColor: "#111111",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 16,
+    gap: 8,
+    overflow: "hidden",
+  },
+  planCardRecommended: {
+    borderColor: "#7C3AED",
+  },
+  recommendedBadge: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    backgroundColor: "#7C3AED",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderBottomLeftRadius: 10,
+  },
+  recommendedText: { color: "#FFF", fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  planHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  planName: { color: "#FFFFFF", fontSize: 16, fontFamily: "Inter_700Bold" },
+  planFeatureList: { color: "rgba(255,255,255,0.45)", fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  planPriceWrap: { alignItems: "flex-end" },
+  planPrice: { color: "#FFFFFF", fontSize: 20, fontFamily: "Inter_700Bold" },
+  planPeriod: { color: "rgba(255,255,255,0.4)", fontSize: 11, fontFamily: "Inter_400Regular" },
+  currentPlanRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  currentPlanText: { color: "#22C55E", fontSize: 12, fontFamily: "Inter_500Medium" },
+
   grantAllBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderRadius: 14,
+    backgroundColor: "#7C3AED",
     marginBottom: 2,
   },
-  grantAllText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  grantAllText: { color: "#FFF", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     padding: 14,
+    backgroundColor: "#111111",
     borderRadius: 14,
     borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.07)",
   },
-  permIcon: { width: 40, height: 40, borderRadius: 11, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  cardGranted: { borderColor: "rgba(34,197,94,0.25)" },
+  iconWrap: { width: 40, height: 40, borderRadius: 11, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   permInfo: { flex: 1 },
-  permLabel: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  permDesc: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2, lineHeight: 15 },
+  permLabel: { color: "#FFFFFF", fontSize: 14, fontFamily: "Inter_500Medium" },
+  permDesc: { color: "rgba(255,255,255,0.4)", fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
   permBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -391,21 +399,18 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   permBtnText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  settingIcon: { width: 40, height: 40, borderRadius: 11, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  settingContent: { flex: 1 },
-  settingLabel: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  settingDesc: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2, lineHeight: 15 },
-  badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, flexShrink: 0 },
-  badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+
   infoBox: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     padding: 12,
+    backgroundColor: "rgba(124,58,237,0.1)",
     borderRadius: 12,
     borderWidth: 1,
-    marginTop: -2,
+    borderColor: "rgba(124,58,237,0.2)",
   },
-  infoText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  infoText: { flex: 1, color: "rgba(255,255,255,0.55)", fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+
   signOutBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -413,9 +418,11 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: 14,
+    backgroundColor: "rgba(239,68,68,0.1)",
     borderWidth: 1,
-    marginTop: 4,
+    borderColor: "rgba(239,68,68,0.2)",
+    marginTop: 8,
   },
-  signOutText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  version: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 6 },
+  signOutText: { color: "#EF4444", fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  version: { color: "rgba(255,255,255,0.2)", fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 4 },
 });
