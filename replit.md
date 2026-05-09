@@ -1,44 +1,60 @@
-# [Project name]
+# Mogus AI
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Your all-in-one AI creative assistant — built for creators, script writers, and content makers.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/mobile run dev` — run the Expo mobile app
 - `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas
+- Required env: `AI_INTEGRATIONS_OPENAI_BASE_URL`, `AI_INTEGRATIONS_OPENAI_API_KEY` (auto-set by Replit)
+- Required env: `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`, `AI_INTEGRATIONS_ANTHROPIC_API_KEY` (auto-set by Replit)
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
+- Mobile: Expo / React Native (SDK 54)
+- AI: OpenAI (gpt-5.4) + Anthropic (claude-sonnet-4-6) via Replit AI Integrations
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
-
-## Architecture decisions
-
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Mobile app: `artifacts/mobile/`
+  - Screens: `app/(tabs)/home.tsx` (chat), `tools.tsx`, `news.tsx`, `settings.tsx`
+  - Context: `context/AuthContext.tsx`, `context/AIContext.tsx`, `context/VoiceContext.tsx`
+  - Components: `components/` (ModelPicker, MessageBubble, VoiceButton, ToolCard, SessionTabs)
+- API Server: `artifacts/api-server/`
+  - Chat routes: `src/routes/chat.ts` (OpenAI, Anthropic, transcribe, news)
+- AI integrations: `lib/integrations-openai-ai-server/`, `lib/integrations-anthropic-ai/`
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Mogus AI is a mobile AI hub that brings together ChatGPT, Claude, Gemini, Kling AI, Grok, Perplexity, and Emergent AI in one app. Built-in chat uses OpenAI (ChatGPT) and Anthropic (Claude). External tools open in browser.
+
+Key features:
+- Multi-model AI chat with streaming responses
+- Multiple simultaneous chat sessions (tabs)
+- Voice input (hold microphone button to record, auto-transcribed)
+- "Full Voice Control" toggle — "Hi Mogus" wake phrase
+- Daily AI/tech news feed (refreshes via OpenAI)
+- Google, Facebook, and Email sign-in
+- Dark theme throughout
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- App name: Mogus AI
+- Dark purple theme (#7C3AED primary)
+- Creator-focused audience
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- expo-av is deprecated in SDK 54+; use expo-audio in future migrations
+- Voice recording only works on native (iOS/Android), not web
+- News endpoint uses OpenAI to generate AI news summaries (no external news API key needed)
+- Auth is stored locally in AsyncStorage (no backend auth)
 
 ## Pointers
 
