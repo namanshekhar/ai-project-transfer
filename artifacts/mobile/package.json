@@ -57,6 +57,8 @@
   },
   "dependencies": {
     "expo-av": "^16.0.8",
-    "expo-clipboard": "^55.0.13"
+    "expo-camera": "^55.0.18",
+    "expo-clipboard": "^8.0.8",
+    "expo-notifications": "^55.0.22"
   }
 }

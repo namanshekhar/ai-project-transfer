@@ -18,6 +18,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/context/AuthContext";
 import { AIProvider_ } from "@/context/AIContext";
 import { VoiceProvider } from "@/context/VoiceContext";
+import { PermissionsProvider } from "@/context/PermissionsContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -58,11 +59,13 @@ export default function RootLayout() {
           <AuthProvider>
             <AIProvider_>
               <VoiceProvider>
-                <GestureHandlerRootView style={{ flex: 1 }}>
-                  <KeyboardProvider>
-                    <RootLayoutNav />
-                  </KeyboardProvider>
-                </GestureHandlerRootView>
+                <PermissionsProvider>
+                  <GestureHandlerRootView style={{ flex: 1 }}>
+                    <KeyboardProvider>
+                      <RootLayoutNav />
+                    </KeyboardProvider>
+                  </GestureHandlerRootView>
+                </PermissionsProvider>
               </VoiceProvider>
             </AIProvider_>
           </AuthProvider>

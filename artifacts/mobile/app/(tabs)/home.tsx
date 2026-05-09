@@ -1,6 +1,5 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useRef, useState } from "react";
 import {
   FlatList,
@@ -11,26 +10,36 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessageBubble } from "@/components/MessageBubble";
 import { ModelPicker } from "@/components/ModelPicker";
 import { SessionTabs } from "@/components/SessionTabs";
 import { VoiceButton } from "@/components/VoiceButton";
+import { WakeWordBadge } from "@/components/WakeWordBadge";
+import { WakeWordOverlay } from "@/components/WakeWordOverlay";
 import { useAI } from "@/context/AIContext";
 import { useVoice } from "@/context/VoiceContext";
 import { useColors } from "@/hooks/useColors";
 
-const CODING_SUGGESTIONS = [
-  "Fix a bug in my Python code",
-  "Build a REST API in Node.js",
-  "Explain how async/await works",
-];
-const GENERAL_SUGGESTIONS = [
-  "Write a YouTube script",
-  "Help me with coding",
-  "Generate a business idea",
-];
+const SUGGESTIONS: Record<string, string[]> = {
+  replit: [
+    "Write a Python web scraper",
+    "Debug this JavaScript code",
+    "Build a REST API in Node.js",
+  ],
+  openai: [
+    "Write a YouTube script for my channel",
+    "Give me 10 content ideas",
+    "Help me write a product description",
+  ],
+  anthropic: [
+    "Analyze this idea for me",
+    "Help me write a business plan",
+    "Summarize a long document",
+  ],
+};
 
 export default function HomeScreen() {
   const colors = useColors();
@@ -50,6 +59,7 @@ export default function HomeScreen() {
   } = useAI();
   const { isRecording, startRecording, stopRecording } = useVoice();
   const [input, setInput] = useState("");
+  const [showSessions, setShowSessions] = useState(false);
   const flatListRef = useRef<FlatList>(null);
 
   const handleSend = async () => {
@@ -62,353 +72,278 @@ export default function HomeScreen() {
     await sendMessage(text);
   };
 
-  const handleVoiceStart = async () => {
-    await startRecording();
-  };
-
+  const handleVoiceStart = () => startRecording();
   const handleVoiceStop = async () => {
-    const transcript = await stopRecording();
-    if (transcript) setInput((prev) => prev + (prev ? " " : "") + transcript);
+    const t = await stopRecording();
+    if (t) setInput((p) => (p ? p + " " + t : t));
   };
 
   const messages = activeSession?.messages ?? [];
   const isEmpty = messages.length === 0;
   const isReplit = selectedModel.provider === "replit";
-  const suggestions = isReplit ? CODING_SUGGESTIONS : GENERAL_SUGGESTIONS;
+  const suggestions =
+    SUGGESTIONS[selectedModel.provider] ?? SUGGESTIONS.openai;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      behavior="padding"
-      keyboardVerticalOffset={0}
-    >
-      <View
-        style={[
-          styles.header,
-          { paddingTop: topPad, borderBottomColor: colors.border },
-        ]}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.brandRow}>
-            <View style={[styles.brandIcon, { backgroundColor: colors.primary }]}>
-              <Text style={styles.brandIconText}>M</Text>
-            </View>
-            <Text style={[styles.brandName, { color: colors.foreground }]}>
-              Mogus AI
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <ModelPicker selected={selectedModel} onSelect={setSelectedModel} />
-            {messages.length > 0 && (
-              <Pressable onPress={clearMessages} hitSlop={8}>
-                <Feather name="trash-2" size={18} color={colors.mutedForeground} />
-              </Pressable>
-            )}
-          </View>
-        </View>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      {/* Wake word overlay — covers full screen */}
+      <WakeWordOverlay onSendMessage={async (t) => { await sendMessage(t); }} />
 
-        {isReplit && (
-          <View
-            style={[
-              styles.replitBanner,
-              { backgroundColor: `#F2620718`, borderColor: `#F2620730` },
-            ]}
-          >
-            <Feather name="code" size={13} color="#F26207" />
-            <Text style={[styles.replitBannerText, { color: "#F26207" }]}>
-              Replit AI — Full coding features enabled
-            </Text>
-            <View style={styles.replitDot} />
-          </View>
-        )}
-      </View>
-
-      <SessionTabs
-        sessions={sessions}
-        activeId={activeSessionId}
-        onSwitch={switchSession}
-        onNew={() => createSession()}
-        onDelete={deleteSession}
-      />
-
-      {isEmpty ? (
-        <View style={styles.emptyState}>
-          <LinearGradient
-            colors={[
-              "transparent",
-              isReplit ? `#F2620715` : `${colors.primary}15`,
-              "transparent",
-            ]}
-            style={StyleSheet.absoluteFill}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-          />
-          <View
-            style={[
-              styles.emptyIcon,
-              {
-                backgroundColor: isReplit
-                  ? `#F2620720`
-                  : `${colors.primary}20`,
-              },
-            ]}
-          >
-            <Feather
-              name={isReplit ? "code" : "zap"}
-              size={32}
-              color={isReplit ? "#F26207" : colors.primary}
-            />
-          </View>
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-            {isReplit ? "Replit AI is ready" : "Hi, I'm Mogus AI"}
-          </Text>
-          <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
-            {isReplit
-              ? "Full coding features — write, debug, refactor, and explain any code."
-              : "Your all-in-one AI assistant for writing, coding, and creating."}
-          </Text>
-
-          {isReplit && (
-            <View
-              style={[
-                styles.featureRow,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={0}>
+        {/* ── Header ── */}
+        <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.border }]}>
+          <View style={styles.headerRow}>
+            <Pressable
+              style={[styles.sessionToggle, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+              onPress={() => setShowSessions((v) => !v)}
             >
-              {["Any language", "Debug & refactor", "Full projects"].map(
-                (f, i) => (
-                  <View key={i} style={styles.featureItem}>
-                    <Feather name="check-circle" size={12} color="#F26207" />
-                    <Text
-                      style={[styles.featureText, { color: colors.mutedForeground }]}
-                    >
-                      {f}
-                    </Text>
-                  </View>
-                )
+              <Feather name="layers" size={16} color={colors.mutedForeground} />
+              <Text style={[styles.sessionCount, { color: colors.mutedForeground }]}>
+                {sessions.length || "New"}
+              </Text>
+            </Pressable>
+
+            <ModelPicker selected={selectedModel} onSelect={(m) => { setSelectedModel(m); }} />
+
+            <View style={styles.headerRight}>
+              <WakeWordBadge />
+              {messages.length > 0 && (
+                <Pressable onPress={clearMessages} hitSlop={8}>
+                  <Feather name="edit-2" size={16} color={colors.mutedForeground} />
+                </Pressable>
               )}
             </View>
-          )}
+          </View>
 
-          <View style={styles.suggestions}>
-            {suggestions.map((s) => (
-              <Pressable
-                key={s}
-                style={[
-                  styles.suggestion,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                  },
-                ]}
-                onPress={() => setInput(s)}
-              >
-                <Text style={[styles.suggestionText, { color: colors.foreground }]}>
-                  {s}
-                </Text>
-                <Feather
-                  name="arrow-up-right"
-                  size={14}
-                  color={colors.mutedForeground}
-                />
-              </Pressable>
-            ))}
+          {isReplit && (
+            <View style={[styles.replitStrip, { backgroundColor: "#F2620712", borderColor: "#F2620730" }]}>
+              <Feather name="code" size={12} color="#F26207" />
+              <Text style={styles.replitStripText}>Replit AI — Full coding mode active</Text>
+              <View style={[styles.liveDot, { backgroundColor: "#F26207" }]} />
+            </View>
+          )}
+        </View>
+
+        {/* ── Session tabs (collapsible) ── */}
+        {showSessions && (
+          <SessionTabs
+            sessions={sessions}
+            activeId={activeSessionId}
+            onSwitch={(id) => { switchSession(id); setShowSessions(false); }}
+            onNew={() => { createSession(); setShowSessions(false); }}
+            onDelete={deleteSession}
+          />
+        )}
+
+        {/* ── Messages / Empty state ── */}
+        {isEmpty ? (
+          <View style={styles.emptyState}>
+            <View style={[styles.emptyOrb, { backgroundColor: isReplit ? "#F2620718" : `${colors.primary}18` }]}>
+              <Feather
+                name={isReplit ? "code" : "zap"}
+                size={34}
+                color={isReplit ? "#F26207" : colors.primary}
+              />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+              {isReplit ? "Replit AI" : "Mogus AI"}
+            </Text>
+            <Text style={[styles.emptySubtitle, { color: colors.mutedForeground }]}>
+              {isReplit
+                ? "Write, debug, and ship code in any language"
+                : "Your all-in-one creative AI assistant"}
+            </Text>
+            <View style={styles.chips}>
+              {suggestions.map((s) => (
+                <Pressable
+                  key={s}
+                  style={[styles.chip, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={() => setInput(s)}
+                >
+                  <Text style={[styles.chipText, { color: colors.foreground }]} numberOfLines={1}>{s}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <FlatList
+            ref={flatListRef}
+            data={[...messages].reverse()}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => <MessageBubble message={item} />}
+            contentContainerStyle={[styles.list, { paddingBottom: bottomPad + 12 }]}
+            inverted
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          />
+        )}
+
+        {/* ── Input bar ── */}
+        <View
+          style={[
+            styles.inputBar,
+            {
+              backgroundColor: colors.background,
+              borderTopColor: colors.border,
+              paddingBottom: insets.bottom > 0 ? insets.bottom : 16,
+            },
+          ]}
+        >
+          <VoiceButton
+            isRecording={isRecording}
+            onPressIn={handleVoiceStart}
+            onPressOut={handleVoiceStop}
+            disabled={isStreaming}
+          />
+          <View style={[styles.inputWrap, { backgroundColor: colors.card, borderColor: isReplit ? "#F2620740" : colors.border }]}>
+            <TextInput
+              style={[styles.textInput, { color: colors.foreground }]}
+              placeholder={isReplit ? "Ask Replit AI to code something..." : "Message Mogus AI..."}
+              placeholderTextColor={colors.mutedForeground}
+              value={input}
+              onChangeText={setInput}
+              multiline
+              maxLength={4000}
+            />
+            <Pressable
+              style={[
+                styles.sendBtn,
+                {
+                  backgroundColor:
+                    input.trim() && !isStreaming
+                      ? isReplit ? "#F26207" : colors.primary
+                      : "transparent",
+                },
+              ]}
+              onPress={handleSend}
+              disabled={!input.trim() || isStreaming}
+            >
+              <Feather
+                name={isStreaming ? "loader" : "arrow-up"}
+                size={18}
+                color={input.trim() && !isStreaming ? "#fff" : colors.mutedForeground}
+              />
+            </Pressable>
           </View>
         </View>
-      ) : (
-        <FlatList
-          ref={flatListRef}
-          data={[...messages].reverse()}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <MessageBubble message={item} />}
-          contentContainerStyle={[
-            styles.messageList,
-            { paddingBottom: bottomPad + 16 },
-          ]}
-          inverted
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        />
-      )}
-
-      <View
-        style={[
-          styles.inputBar,
-          {
-            backgroundColor: colors.surface,
-            borderTopColor: colors.border,
-            paddingBottom: insets.bottom > 0 ? insets.bottom : 16,
-          },
-        ]}
-      >
-        <VoiceButton
-          isRecording={isRecording}
-          onPressIn={handleVoiceStart}
-          onPressOut={handleVoiceStop}
-          disabled={isStreaming}
-        />
-        <TextInput
-          style={[
-            styles.textInput,
-            {
-              backgroundColor: colors.input,
-              color: colors.foreground,
-              borderColor: isReplit ? `#F2620740` : colors.border,
-            },
-          ]}
-          placeholder={
-            isReplit
-              ? "Ask Replit AI to write or debug code..."
-              : `Message ${selectedModel.name}...`
-          }
-          placeholderTextColor={colors.mutedForeground}
-          value={input}
-          onChangeText={setInput}
-          multiline
-          maxLength={4000}
-          onSubmitEditing={handleSend}
-        />
-        <Pressable
-          style={[
-            styles.sendBtn,
-            {
-              backgroundColor:
-                input.trim() && !isStreaming
-                  ? isReplit
-                    ? "#F26207"
-                    : colors.primary
-                  : colors.secondary,
-            },
-          ]}
-          onPress={handleSend}
-          disabled={!input.trim() || isStreaming}
-        >
-          <Feather
-            name={isStreaming ? "loader" : "send"}
-            size={18}
-            color={input.trim() && !isStreaming ? "#fff" : colors.mutedForeground}
-          />
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  flex: { flex: 1 },
   header: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginTop: 8,
+    gap: 8,
   },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandIconText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
-  brandName: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
-  replitBanner: {
+  sessionToggle: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 12,
+    gap: 5,
+    paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 10,
     borderWidth: 1,
   },
-  replitBannerText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
+  sessionCount: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+  replitStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  replitStripText: {
     flex: 1,
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: "#F26207",
   },
-  replitDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#F26207",
-  },
+  liveDot: { width: 5, height: 5, borderRadius: 3 },
   emptyState: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
-    gap: 12,
+    gap: 10,
   },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
+  emptyOrb: {
+    width: 80,
+    height: 80,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
   },
-  emptyTitle: { fontSize: 24, fontFamily: "Inter_700Bold", textAlign: "center" },
+  emptyTitle: { fontSize: 26, fontFamily: "Inter_700Bold" },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
     lineHeight: 20,
+    marginBottom: 8,
   },
-  featureRow: {
-    flexDirection: "row",
-    gap: 12,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  featureItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  featureText: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  suggestions: { width: "100%", gap: 8, marginTop: 8 },
-  suggestion: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  chips: { width: "100%", gap: 8 },
+  chip: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  suggestionText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  messageList: { paddingTop: 12 },
+  chipText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  list: { paddingTop: 12 },
   inputBar: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  inputWrap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingLeft: 16,
+    paddingRight: 6,
+    paddingVertical: 6,
+    minHeight: 48,
   },
   textInput: {
     flex: 1,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
     maxHeight: 120,
-    borderWidth: 1,
+    paddingVertical: 5,
+    lineHeight: 21,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+    marginLeft: 4,
+    alignSelf: "flex-end",
+    marginBottom: 1,
   },
 });
