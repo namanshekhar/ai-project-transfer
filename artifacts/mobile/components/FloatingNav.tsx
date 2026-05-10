@@ -1,5 +1,4 @@
 import { Feather } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { router, usePathname } from "expo-router";
 import React, { useState } from "react";
@@ -13,99 +12,94 @@ import {
 import Animated, {
   FadeIn,
   FadeOut,
-  SlideInDown,
-  SlideOutDown,
+  SlideInUp,
+  SlideOutUp,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
-import { useColors } from "@/hooks/useColors";
 
-interface NavItem {
-  label: string;
-  icon: keyof typeof Feather.glyphMap;
-  route: string;
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { label: "Chat", icon: "zap", route: "/(tabs)/home" },
-  { label: "AI Models", icon: "cpu", route: "/(tabs)/tools" },
-  { label: "News", icon: "rss", route: "/(tabs)/news" },
-  { label: "Settings", icon: "settings", route: "/(tabs)/settings" },
+const NAV_ITEMS = [
+  { label: "Chat", icon: "zap" as const, route: "/(tabs)/home" },
+  { label: "AI Models", icon: "cpu" as const, route: "/(tabs)/tools" },
+  { label: "News", icon: "rss" as const, route: "/(tabs)/news" },
+  { label: "Settings", icon: "settings" as const, route: "/(tabs)/settings" },
 ];
 
 export function FloatingNav() {
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
 
-  const toggleMenu = async () => {
-    if (Platform.OS !== "web") {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+  const toggle = async () => {
+    if (Platform.OS !== "web") await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setOpen((v) => !v);
   };
 
   const navigate = async (route: string) => {
     setOpen(false);
-    if (Platform.OS !== "web") {
-      await Haptics.selectionAsync();
-    }
+    if (Platform.OS !== "web") await Haptics.selectionAsync();
     router.navigate(route as any);
   };
 
-  const currentLabel =
-    NAV_ITEMS.find((item) => pathname.includes(item.route.replace("/(tabs)/", "")))?.label ?? "Chat";
+  const topOffset = (Platform.OS === "web" ? 67 : insets.top) + 10;
 
-  const bottomOffset = insets.bottom > 0 ? insets.bottom + 8 : 20;
+  const currentRoute = NAV_ITEMS.find((item) =>
+    pathname.includes(item.route.replace("/(tabs)/", ""))
+  );
 
   return (
     <>
       {/* Backdrop */}
       {open && (
         <Animated.View
-          entering={FadeIn.duration(150)}
-          exiting={FadeOut.duration(150)}
+          entering={FadeIn.duration(120)}
+          exiting={FadeOut.duration(120)}
           style={styles.backdrop}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
         </Animated.View>
       )}
 
-      {/* Popup menu */}
+      {/* Floating trigger — top-left */}
+      <Pressable
+        onPress={toggle}
+        style={[
+          styles.trigger,
+          {
+            top: topOffset,
+            backgroundColor: open ? "#7C3AED" : "#1C1C28",
+            borderColor: open ? "#7C3AED" : "rgba(255,255,255,0.12)",
+          },
+        ]}
+      >
+        <Feather name={open ? "x" : "menu"} size={19} color="#FFFFFF" />
+      </Pressable>
+
+      {/* Dropdown popup — appears below trigger */}
       {open && (
         <Animated.View
-          entering={SlideInDown.springify().damping(20)}
-          exiting={SlideOutDown.duration(150)}
-          style={[
-            styles.popup,
-            {
-              bottom: bottomOffset + 60,
-              left: 16,
-              backgroundColor: "#1A1A24",
-              borderColor: "rgba(255,255,255,0.1)",
-            },
-          ]}
+          entering={SlideInUp.springify().damping(22).mass(0.7)}
+          exiting={SlideOutUp.duration(140)}
+          style={[styles.popup, { top: topOffset + 54 }]}
         >
-          {/* User pill */}
-          <View style={[styles.userRow, { borderBottomColor: "rgba(255,255,255,0.07)" }]}>
-            <View style={[styles.userAvatar, { backgroundColor: colors.primary }]}>
+          {/* User row */}
+          <View style={styles.userRow}>
+            <View style={styles.userAvatar}>
               <Text style={styles.userAvatarText}>
                 {(user?.name ?? "U").charAt(0).toUpperCase()}
               </Text>
             </View>
             <View style={styles.userInfo}>
-              <Text style={[styles.userName, { color: "#FFFFFF" }]} numberOfLines={1}>
-                {user?.name ?? "User"}
-              </Text>
-              <Text style={[styles.userEmail, { color: "rgba(255,255,255,0.45)" }]} numberOfLines={1}>
-                {user?.email ?? ""}
+              <Text style={styles.userName} numberOfLines={1}>{user?.name ?? "User"}</Text>
+              <Text style={styles.userPlan}>
+                {user?.plan === "pro" ? "Pro Plan" : user?.plan === "creator" ? "Creator Plan" : "Free Plan"}
               </Text>
             </View>
           </View>
 
-          {/* Nav items */}
+          <View style={styles.divider} />
+
           {NAV_ITEMS.map((item) => {
             const active = pathname.includes(item.route.replace("/(tabs)/", ""));
             return (
@@ -113,59 +107,23 @@ export function FloatingNav() {
                 key={item.route}
                 style={({ pressed }) => [
                   styles.navItem,
-                  active && { backgroundColor: `${colors.primary}18` },
-                  pressed && { opacity: 0.75 },
+                  active && styles.navItemActive,
+                  pressed && { opacity: 0.7 },
                 ]}
                 onPress={() => navigate(item.route)}
               >
-                <View
-                  style={[
-                    styles.navIconWrap,
-                    { backgroundColor: active ? `${colors.primary}25` : "rgba(255,255,255,0.07)" },
-                  ]}
-                >
-                  <Feather
-                    name={item.icon}
-                    size={17}
-                    color={active ? colors.primary : "rgba(255,255,255,0.6)"}
-                  />
+                <View style={[styles.navIcon, active && styles.navIconActive]}>
+                  <Feather name={item.icon} size={16} color={active ? "#7C3AED" : "rgba(255,255,255,0.55)"} />
                 </View>
-                <Text
-                  style={[
-                    styles.navLabel,
-                    { color: active ? colors.primary : "rgba(255,255,255,0.85)" },
-                    active && { fontFamily: "Inter_600SemiBold" },
-                  ]}
-                >
+                <Text style={[styles.navLabel, active && styles.navLabelActive]}>
                   {item.label}
                 </Text>
-                {active && (
-                  <View style={[styles.activeDot, { backgroundColor: colors.primary }]} />
-                )}
+                {active && <View style={styles.activeDot} />}
               </Pressable>
             );
           })}
         </Animated.View>
       )}
-
-      {/* Floating trigger button */}
-      <Pressable
-        onPress={toggleMenu}
-        style={[
-          styles.trigger,
-          {
-            bottom: bottomOffset,
-            backgroundColor: open ? colors.primary : "#1C1C28",
-            borderColor: open ? colors.primary : "rgba(255,255,255,0.12)",
-          },
-        ]}
-      >
-        <Feather
-          name={open ? "x" : "menu"}
-          size={20}
-          color={open ? "#FFFFFF" : "rgba(255,255,255,0.8)"}
-        />
-      </Pressable>
     </>
   );
 }
@@ -173,66 +131,78 @@ export function FloatingNav() {
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.55)",
     zIndex: 998,
+  },
+  trigger: {
+    position: "absolute",
+    left: 16,
+    zIndex: 999,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 10,
   },
   popup: {
     position: "absolute",
+    left: 16,
     zIndex: 999,
-    width: 240,
-    borderRadius: 20,
+    width: 230,
+    backgroundColor: "#141420",
+    borderRadius: 18,
     borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
     overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 20,
   },
   userRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     padding: 14,
-    borderBottomWidth: 1,
   },
   userAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: "#7C3AED",
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
   },
-  userAvatarText: { color: "#FFF", fontSize: 16, fontFamily: "Inter_700Bold" },
+  userAvatarText: { color: "#FFF", fontSize: 14, fontFamily: "Inter_700Bold" },
   userInfo: { flex: 1 },
-  userName: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  userEmail: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  userName: { color: "#FFFFFF", fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  userPlan: { color: "rgba(255,255,255,0.4)", fontSize: 11, fontFamily: "Inter_400Regular" },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(255,255,255,0.07)" },
   navItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 11,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
-  navIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+  navItemActive: { backgroundColor: "rgba(124,58,237,0.12)" },
+  navIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: "rgba(255,255,255,0.06)",
     alignItems: "center",
     justifyContent: "center",
   },
-  navLabel: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium" },
-  activeDot: { width: 6, height: 6, borderRadius: 3 },
-  trigger: {
-    position: "absolute",
-    left: 16,
-    zIndex: 997,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
+  navIconActive: { backgroundColor: "rgba(124,58,237,0.2)" },
+  navLabel: { flex: 1, color: "rgba(255,255,255,0.8)", fontSize: 14, fontFamily: "Inter_500Medium" },
+  navLabelActive: { color: "#7C3AED", fontFamily: "Inter_600SemiBold" },
+  activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#7C3AED" },
 });

@@ -19,22 +19,12 @@ import { AuthProvider } from "@/context/AuthContext";
 import { AIProvider_ } from "@/context/AIContext";
 import { VoiceProvider } from "@/context/VoiceContext";
 import { PermissionsProvider } from "@/context/PermissionsContext";
+import { NewsProvider } from "@/context/NewsContext";
 
 SplashScreen.preventAutoHideAsync();
-
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 
 const queryClient = new QueryClient();
-
-function RootLayoutNav() {
-  return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="auth" />
-      <Stack.Screen name="(tabs)" />
-    </Stack>
-  );
-}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -45,9 +35,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
+    if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
@@ -60,11 +48,17 @@ export default function RootLayout() {
             <AIProvider_>
               <VoiceProvider>
                 <PermissionsProvider>
-                  <GestureHandlerRootView style={{ flex: 1 }}>
-                    <KeyboardProvider>
-                      <RootLayoutNav />
-                    </KeyboardProvider>
-                  </GestureHandlerRootView>
+                  <NewsProvider>
+                    <GestureHandlerRootView style={{ flex: 1 }}>
+                      <KeyboardProvider>
+                        <Stack screenOptions={{ headerShown: false }}>
+                          <Stack.Screen name="index" />
+                          <Stack.Screen name="auth" />
+                          <Stack.Screen name="(tabs)" />
+                        </Stack>
+                      </KeyboardProvider>
+                    </GestureHandlerRootView>
+                  </NewsProvider>
                 </PermissionsProvider>
               </VoiceProvider>
             </AIProvider_>
