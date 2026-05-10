@@ -1,19 +1,16 @@
 import { Redirect } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
-import { View, ActivityIndicator, StyleSheet, Text, Image } from "react-native";
+import { View, ActivityIndicator, StyleSheet, Text } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { LinearGradient } from "expo-linear-gradient";
 
 export default function Index() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isAdmin } = useAuth();
   const colors = useColors();
 
   if (isLoading) {
     return (
-      <LinearGradient
-        colors={["#0A0A12", "#120820", "#0A0A12"]}
-        style={styles.splash}
-      >
+      <LinearGradient colors={["#0A0A12", "#120820", "#0A0A12"]} style={styles.splash}>
         <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
           <Text style={styles.logoLetter}>M</Text>
         </View>
@@ -21,53 +18,21 @@ export default function Index() {
         <Text style={[styles.tagline, { color: "rgba(255,255,255,0.45)" }]}>
           Your all-in-one AI creative assistant
         </Text>
-        <ActivityIndicator
-          color={colors.primary}
-          size="small"
-          style={styles.spinner}
-        />
+        <ActivityIndicator color={colors.primary} size="small" style={styles.spinner} />
       </LinearGradient>
     );
   }
 
-  if (!user) {
-    return <Redirect href="/auth" />;
-  }
-
+  if (!user) return <Redirect href="/auth" />;
+  if (isAdmin) return <Redirect href="/admin" />;
   return <Redirect href="/(tabs)/home" />;
 }
 
 const styles = StyleSheet.create({
-  splash: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  logoBox: {
-    width: 84,
-    height: 84,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  logoLetter: {
-    color: "#FFFFFF",
-    fontSize: 42,
-    fontFamily: "Inter_700Bold",
-    lineHeight: 50,
-  },
-  appName: {
-    color: "#FFFFFF",
-    fontSize: 30,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 0.5,
-  },
-  tagline: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-  },
+  splash: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
+  logoBox: { width: 84, height: 84, borderRadius: 24, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  logoLetter: { color: "#FFFFFF", fontSize: 42, fontFamily: "Inter_700Bold", lineHeight: 50 },
+  appName: { color: "#FFFFFF", fontSize: 30, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  tagline: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
   spinner: { marginTop: 24 },
 });

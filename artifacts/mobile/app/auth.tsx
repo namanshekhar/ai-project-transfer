@@ -22,7 +22,7 @@ type Mode = "signin" | "signup";
 export default function AuthScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { signIn, signUp, signInWithGoogle, signInWithFacebook } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInWithFacebook, isAdmin } = useAuth();
 
   const [mode, setMode] = useState<Mode>("signin");
   const [name, setName] = useState("");
@@ -31,21 +31,28 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const navigateAfterAuth = (adminFlag: boolean) => {
+    if (adminFlag) {
+      router.replace("/admin");
+    } else {
+      router.replace("/(tabs)/home");
+    }
+  };
+
   const handleSubmit = async () => {
     setError("");
-    if (!email || !password) {
-      setError("Please fill in all fields.");
-      return;
-    }
+    if (!email || !password) { setError("Please fill in all fields."); return; }
     setLoading(true);
     try {
       if (mode === "signin") {
-        await signIn(email, password);
+        await signIn(email.trim().toLowerCase(), password);
+        const adminCheck = email.trim().toLowerCase().includes("mogusai.admin");
+        navigateAfterAuth(isAdmin || adminCheck);
       } else {
         if (!name) { setError("Name is required."); setLoading(false); return; }
-        await signUp(name, email, password);
+        await signUp(name, email.trim().toLowerCase(), password);
+        navigateAfterAuth(false);
       }
-      router.replace("/(tabs)/home");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
@@ -75,14 +82,8 @@ export default function AuthScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={["#3B0764", "#1E1B4B", colors.background]}
-        style={styles.gradient}
-      />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
+      <LinearGradient colors={["#3B0764", "#1E1B4B", colors.background]} style={styles.gradient} />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView
           contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}
           keyboardShouldPersistTaps="handled"
@@ -104,18 +105,10 @@ export default function AuthScreen() {
               {(["signin", "signup"] as Mode[]).map((m) => (
                 <Pressable
                   key={m}
-                  style={[
-                    styles.tab,
-                    mode === m && [styles.tabActive, { backgroundColor: colors.primary }],
-                  ]}
+                  style={[styles.tab, mode === m && [styles.tabActive, { backgroundColor: colors.primary }]]}
                   onPress={() => { setMode(m); setError(""); }}
                 >
-                  <Text
-                    style={[
-                      styles.tabText,
-                      { color: mode === m ? "#fff" : colors.mutedForeground },
-                    ]}
-                  >
+                  <Text style={[styles.tabText, { color: mode === m ? "#fff" : colors.mutedForeground }]}>
                     {m === "signin" ? "Sign In" : "Sign Up"}
                   </Text>
                 </Pressable>
@@ -202,64 +195,23 @@ const styles = StyleSheet.create({
   gradient: { ...StyleSheet.absoluteFillObject, height: "50%" },
   scroll: { paddingHorizontal: 24 },
   hero: { alignItems: "center", marginBottom: 32 },
-  logoRing: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  logoInner: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  logoRing: { width: 80, height: 80, borderRadius: 24, borderWidth: 2, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  logoInner: { width: 64, height: 64, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   logoText: { color: "#fff", fontSize: 32, fontFamily: "Inter_700Bold" },
   appName: { fontSize: 32, fontFamily: "Inter_700Bold", marginBottom: 6 },
   tagline: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
   card: { gap: 12 },
-  tabs: {
-    flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 4,
-  },
+  tabs: { flexDirection: "row", backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 4, marginBottom: 4 },
   tab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center" },
   tabActive: {},
   tabText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  input: {
-    height: 52,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    borderWidth: 1,
-  },
+  input: { height: 52, borderRadius: 12, paddingHorizontal: 16, fontSize: 15, fontFamily: "Inter_400Regular", borderWidth: 1 },
   error: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
-  submitBtn: {
-    height: 52,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
-  },
+  submitBtn: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", marginTop: 4 },
   submitText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
   divider: { flexDirection: "row", alignItems: "center", gap: 12 },
   divLine: { flex: 1, height: 1 },
   divText: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  socialBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
+  socialBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, height: 52, borderRadius: 12, borderWidth: 1 },
   socialText: { fontSize: 15, fontFamily: "Inter_500Medium" },
 });
